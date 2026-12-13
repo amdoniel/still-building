@@ -115,11 +115,8 @@
     }
 
     function renderIdeas() {
-      // Append #before to the URL to film the original empty screen.
-      const before = window.location.hash === '#before';
-      const showList = !before && ideas.length > 0;
+      const showList = ideas.length > 0;
       empty.hidden = showList;
-      first.hidden = before;
       add.hidden = !showList;
       list.hidden = !showList;
       list.replaceChildren();
@@ -174,7 +171,6 @@
       add.focus();
     });
 
-    window.addEventListener('hashchange', renderIdeas);
     loadIdeas();
     renderIdeas();
   </script>
