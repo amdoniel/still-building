@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Still Building</title>
+  <style>
+    :root {
+      font-family: system-ui, sans-serif;
+      color: #242710;
+      background: #f4f1e8;
+      line-height: 1.5;
+      --ink: #242710;
+      --muted: #575a43;
+      --line: #d9d8c6;
+      --paper: #fdfbf4;
+      --accent: #3a5124;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    main { max-width: 50rem; margin: auto; padding: clamp(2rem, 8vw, 5rem) 1.25rem; }
+    h1, h2, p { margin: 0; }
+    h1, #empty h2 { font-family: Georgia, serif; font-weight: 400; }
+    h1 { font-size: clamp(3rem, 10vw, 5.7rem); line-height: .98; letter-spacing: -.055em; }
+    header p, #empty p { margin-top: .75rem; color: var(--muted); }
+    .board { margin-top: 2.25rem; padding: clamp(1rem, 5vw, 2rem); border: 1px solid var(--line); border-radius: 1rem; background: var(--paper); }
+    .board-heading { display: flex; gap: .75rem; align-items: center; justify-content: space-between; }
+    .board-heading h2 { font-size: .95rem; }
+    #empty { display: grid; justify-items: center; align-content: center; min-height: 18rem; text-align: center; }
+    #empty h2 { font-size: clamp(2rem, 8vw, 3rem); line-height: 1.1; }
+    #empty button { margin-top: 1.5rem; }
+    button { min-height: 2.75rem; border: 1px solid transparent; border-radius: .5rem; padding: .55rem .95rem; background: var(--accent); color: white; font: inherit; font-weight: 650; cursor: pointer; }
+    button:hover { background: #293c17; }
+    button.secondary { background: transparent; color: var(--ink); border-color: var(--line); }
+    button.secondary:hover { background: #eeeddf; }
+    :focus-visible { outline: 2px solid #4d6c2f; outline-offset: 3px; }
+    ul { list-style: none; margin: 1rem 0 0; padding: 0; }
+    li { display: flex; align-items: start; gap: .8rem; padding: 1rem 0; border-top: 1px solid var(--line); }
+    li div { min-width: 0; overflow-wrap: anywhere; }
+    li p { color: var(--muted); white-space: pre-wrap; }
+    li:has(input:checked) strong { text-decoration: line-through; }
+    input[type=checkbox] { margin: .35rem 0 0; width: 1.15rem; height: 1.15rem; flex: none; accent-color: var(--accent); }
+    dialog { color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 1rem; padding: 1.5rem; width: min(26rem, calc(100% - 2rem)); }
+    dialog::backdrop { background: #24271080; }
+    form label { display: block; margin: 1rem 0 .25rem; font-weight: 650; }
+    input[type=text] { width: 100%; border: 1px solid #9b9c88; border-radius: .4rem; padding: .65rem; font: inherit; color: inherit; background: white; }
+    .actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; margin-top: 1.25rem; }
+    #notice { margin-top: 1rem; color: var(--muted); }
+    #notice:empty { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Still Building</h1>
+      <p>A place for the ideas you want to come back to.</p>
+    </header>
+    <section class="board" aria-labelledby="board-title">
+      <div class="board-heading">
+        <h2 id="board-title">Your ideas</h2>
+        <button type="button" id="add" hidden>Add an idea</button>
+      </div>
+      <div id="empty">
+        <h2>No ideas yet</h2>
+        <button type="button" id="first">Add your first item</button>
+      </div>
+      <ul id="ideas" hidden></ul>
+      <p id="notice" role="status"></p>
+    </section>
+  </main>
+  <dialog aria-labelledby="form-title">
+    <form>
+      <h2 id="form-title">Add an idea</h2>
+      <label for="idea">Idea</label>
+      <input id="idea" type="text" maxlength="100" required autofocus>
+      <label for="step">Next step (optional)</label>
+      <input id="step" type="text" maxlength="160">
+      <div class="actions">
+        <button type="button" class="secondary" id="cancel">Cancel</button>
+        <button type="submit">Save idea</button>
+      </div>
+    </form>
+  </dialog>
+  <script>
+    const storageKey = 'still-building-ideas-v1';
+    const empty = document.querySelector('#empty');
+    const first = document.querySelector('#first');
+    const add = document.querySelector('#add');
+    const list = document.querySelector('#ideas');
+    const notice = document.querySelector('#notice');
+    const dialog = document.querySelector('dialog');
+    const form = dialog.querySelector('form');
+    const ideaInput = document.querySelector('#idea');
+    const stepInput = document.querySelector('#step');
+    let ideas = [];
+
+    function loadIdeas() {
+      try {
+        ideas = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+        if (!Array.isArray(ideas)) ideas = [];
+      } catch {
+        notice.textContent = 'Saved ideas could not be loaded.';
+      }
+    }
+
+    function saveIdeas() {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(ideas));
+        notice.textContent = '';
+      } catch {
+        notice.textContent = 'Ideas could not be saved on this device. Keep this tab open to retain your changes.';
+      }
+    }
+
+    function renderIdeas() {
+      // Append #before to the URL to film the original empty screen.
+      const before = window.location.hash === '#before';
+      const showList = !before && ideas.length > 0;
+      empty.hidden = showList;
+      first.hidden = before;
+      add.hidden = !showList;
+      list.hidden = !showList;
+      list.replaceChildren();
+      if (!showList) return;
+
+      for (const idea of ideas) {
+        const row = document.createElement('li');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = idea.done;
+        checkbox.setAttribute('aria-label', 'Mark next step done for ' + idea.title);
+        checkbox.addEventListener('change', () => {
+          idea.done = checkbox.checked;
+          saveIdeas();
+        });
+        const details = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = idea.title;
+        details.append(title);
+        if (idea.step) {
+          const step = document.createElement('p');
+          step.textContent = idea.step;
+          details.append(step);
+        }
+        row.append(checkbox, details);
+        list.append(row);
+      }
+    }
+
+    function openForm() {
+      form.reset();
+      ideaInput.setCustomValidity('');
+      dialog.showModal();
+    }
+
+    first.addEventListener('click', openForm);
+    add.addEventListener('click', openForm);
+    document.querySelector('#cancel').addEventListener('click', () => dialog.close());
+    ideaInput.addEventListener('input', () => ideaInput.setCustomValidity(''));
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const title = ideaInput.value.trim();
+      if (!title) {
+        ideaInput.setCustomValidity('Enter an idea first.');
+        ideaInput.reportValidity();
+        return;
+      }
+      ideas.push({ title, step: stepInput.value.trim(), done: false });
+      saveIdeas();
+      dialog.close();
+      renderIdeas();
+      add.focus();
+    });
+
+    window.addEventListener('hashchange', renderIdeas);
+    loadIdeas();
+    renderIdeas();
+  </script>
+</body>
+</html>
